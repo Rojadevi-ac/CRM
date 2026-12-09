@@ -28,8 +28,8 @@ jobs:
 
       - name: Power on MySQL
         run: |
-          avn --project "$AIVEN_PROJECT" service update "$AIVEN_SERVICE" --power-on
+          avn service update "$AIVEN_SERVICE" --project "$AIVEN_PROJECT" --power-on
 
       - name: Wait for MySQL
         run: |
-          avn --project "$AIVEN_PROJECT" service wait "$AIVEN_SERVICE"
+          avn service wait "$AIVEN_SERVICE" --project "$AIVEN_PROJECT"
