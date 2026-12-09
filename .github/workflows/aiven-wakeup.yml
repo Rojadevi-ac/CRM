@@ -1,42 +1,35 @@
-name: Aiven MySQL Wake Up
+name: Wake Aiven MySQL
 
-'on':
-workflow_dispatch:
+on:
+  push:
+    paths:
+      - ".github/workflows/aiven-wakeup.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
 
 jobs:
-wake-aiven:
-runs-on: ubuntu-latest
-steps:
-- name: Install Aiven CLI
-run: |
-pip install aiven-client
-
-```
-  - name: Check Aiven service
+  wake-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
-      AIVEN_TOKEN: ${{ secrets.AIVEN_API_TOKEN }}
-      AIVEN_PROJECT: ${{ secrets.AIVEN_PROJECT }}
-      AIVEN_SERVICE: ${{ secrets.AIVEN_SERVICE }}
-    run: |
-      avn --auth-token "$AIVEN_TOKEN" --project "$AIVEN_PROJECT" service get "$AIVEN_SERVICE"
+      AIVEN_AUTH_TOKEN: ${{ secrets.AIVEN_TOKEN || secrets.AIVEN_API_TOKEN }}
+      AIVEN_PROJECT: ${{ secrets.AIVEN_PROJECT || 'rojadevi08-86a4' }}
+      AIVEN_SERVICE: ${{ secrets.AIVEN_SERVICE || 'mysql-3b347bbd' }}
+    steps:
+      - name: Install Aiven CLI
+        run: pip install aiven-client
 
-  - name: Power on MySQL
-    env:
-      AIVEN_TOKEN: ${{ secrets.AIVEN_API_TOKEN }}
-      AIVEN_PROJECT: ${{ secrets.AIVEN_PROJECT }}
-      AIVEN_SERVICE: ${{ secrets.AIVEN_SERVICE }}
-    run: |
-      avn --auth-token "$AIVEN_TOKEN" --project "$AIVEN_PROJECT" service update "$AIVEN_SERVICE" --power-on
+      - name: Validate Aiven configuration
+        run: |
+          test -n "$AIVEN_AUTH_TOKEN" || { echo "::error::Configure AIVEN_TOKEN or AIVEN_API_TOKEN"; exit 1; }
+          test -n "$AIVEN_PROJECT" || { echo "::error::Configure AIVEN_PROJECT"; exit 1; }
+          test -n "$AIVEN_SERVICE" || { echo "::error::Configure AIVEN_SERVICE"; exit 1; }
 
-  - name: Wait for MySQL
-    env:
-      AIVEN_TOKEN: ${{ secrets.AIVEN_API_TOKEN }}
-      AIVEN_PROJECT: ${{ secrets.AIVEN_PROJECT }}
-      AIVEN_SERVICE: ${{ secrets.AIVEN_SERVICE }}
-    run: |
-      avn --auth-token "$AIVEN_TOKEN" --project "$AIVEN_PROJECT" service wait "$AIVEN_SERVICE"
+      - name: Power on MySQL
+        run: |
+          avn --project "$AIVEN_PROJECT" service update "$AIVEN_SERVICE" --power-on
 
-  - name: Finished
-    run: |
-      echo "Aiven MySQL is running."
-```
+      - name: Wait for MySQL
+        run: |
+          avn --project "$AIVEN_PROJECT" service wait "$AIVEN_SERVICE"
